@@ -105,6 +105,29 @@ export async function fetchAirspaces(
   return load<AeroData["airspaces"]>("/data/airspaces.geojson");
 }
 
+/** Airport search result (for flight planning), shaped as a Waypoint. */
+export interface AirportResult {
+  icao: string;
+  name: string;
+  lng: number;
+  lat: number;
+  elevFt: number | null;
+  country?: string;
+  kind?: string;
+}
+
+export async function searchAirports(q: string): Promise<AirportResult[]> {
+  if (q.trim().length < 2) return [];
+  try {
+    const res = await fetch(`/api/airport-search?q=${encodeURIComponent(q.trim())}`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { results?: AirportResult[] };
+    return (data.results ?? []).filter((r) => Number.isFinite(r.lng) && Number.isFinite(r.lat));
+  } catch {
+    return [];
+  }
+}
+
 /** VFR reporting points (openAIP rpp), scoped to a window around the aircraft. */
 export async function fetchReportingPoints(
   bbox: [number, number, number, number],

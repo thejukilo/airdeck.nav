@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import type { Feature, Polygon, MultiPolygon } from "geojson";
+import type { Feature, FeatureCollection, LineString, Polygon, MultiPolygon } from "geojson";
 import { MapView, type MapHandle, type SelectedFeature } from "./map/MapView";
 import { Hud } from "./components/Hud";
 import { Toolbar } from "./components/Toolbar";
 import { LayerControl } from "./components/LayerControl";
 import { InfoPanel } from "./components/InfoPanel";
-import type { FeatureCollection, LineString } from "geojson";
 import { Advisory } from "./components/Advisory";
 import { AwarenessPanel } from "./components/AwarenessPanel";
 import { SimControl } from "./components/SimControl";
-import { RoutePanel } from "./components/RoutePanel";
+import { TopBar } from "./components/TopBar";
+import { Dashboard, type RecentFlight } from "./components/Dashboard";
 import { useOwnship, type PositionMode } from "./nav/useOwnship";
 import { computeAwareness, type Awareness } from "./nav/airspace";
 import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
@@ -21,24 +21,27 @@ import type { AeroData, AirspaceProps, LayerId, ReportingPoints } from "./data/a
 
 const METAR_REFRESH_MS = 5 * 60 * 1000;
 const AWARENESS_MS = 1000;
-// Airspace is fetched in a window around the aircraft and refreshed as it
-// moves, so the openAIP 1000-feature cap never drops nearby airspace.
 const AIRSPACE_PAD_DEG = 1.2;
 const AIRSPACE_MOVE_DEG = 0.5;
 const AIRSPACE_CHECK_MS = 3000;
+const RECENTS_KEY = "airdeck.recents.v1";
 
-const EMPTY_AIRSPACES: AeroData["airspaces"] = {
-  type: "FeatureCollection",
-  features: [],
-};
-const EMPTY_LINE: FeatureCollection<LineString> = {
-  type: "FeatureCollection",
-  features: [],
-};
+const EMPTY_AIRSPACES: AeroData["airspaces"] = { type: "FeatureCollection", features: [] };
+const EMPTY_LINE: FeatureCollection<LineString> = { type: "FeatureCollection", features: [] };
 
 type AirspaceFeature = Feature<Polygon | MultiPolygon, AirspaceProps>;
+type Screen = "dashboard" | "map";
+
+function loadRecents(): RecentFlight[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENTS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
 
 export default function App() {
+  const [screen, setScreen] = useState<Screen>("dashboard");
   const [basemap, setBasemap] = useState<BaseMap>("topo");
   const [follow, setFollow] = useState(true);
   const [posMode, setPosMode] = useState<PositionMode>("sim");
@@ -56,6 +59,12 @@ export default function App() {
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
   const [routeLine, setRouteLine] = useState<FeatureCollection<LineString>>(EMPTY_LINE);
   const [routeMinAlt, setRouteMinAlt] = useState(2500);
+  const [recents, setRecents] = useState<RecentFlight[]>(loadRecents);
+
+  // Map tools open on demand (keeps the map uncluttered by default).
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [awareOpen, setAwareOpen] = useState(false);
+
   const [layersVisible, setLayersVisible] = useState<Record<LayerId, boolean>>({
     chart: true,
     restrictions: true,
@@ -78,10 +87,8 @@ export default function App() {
     { headingDeg: simHeading, altFt: simAlt, gsKt: simGs, running: simRunning },
     simStart,
   );
-
   const wrapHeading = (d: number) => setSimHeading((h) => (((h + d) % 360) + 360) % 360);
 
-  // Latest values for the throttled awareness loop (avoids recomputing 60×/s).
   const shipRef = useRef(ship);
   shipRef.current = ship;
   const airspacesRef = useRef<AirspaceFeature[]>([]);
@@ -89,7 +96,7 @@ export default function App() {
   const simStartRef = useRef(simStart);
   simStartRef.current = simStart;
 
-  // Keep airspace loaded in a window around the aircraft.
+  // Keep airspace + reporting points loaded in a window around the aircraft.
   useEffect(() => {
     let active = true;
     const maybeFetch = () => {
@@ -123,12 +130,10 @@ export default function App() {
     };
   }, []);
 
-  // UI theme follows the base map (night = dark chrome).
   useEffect(() => {
     document.documentElement.dataset.theme = basemap === "night" ? "night" : "day";
   }, [basemap]);
 
-  // Live weather: METAR + gridded wind field on mount, refreshed every 5 min.
   useEffect(() => {
     let active = true;
     const tick = () => {
@@ -143,7 +148,6 @@ export default function App() {
     };
   }, []);
 
-  // Airspace awareness — recomputed at 1 Hz from the latest position.
   useEffect(() => {
     const compute = () => {
       const s = shipRef.current;
@@ -155,7 +159,7 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
-  // Plan the route whenever both endpoints are set.
+  // Plan the route whenever both endpoints (or min alt) change.
   useEffect(() => {
     if (!routeFrom || !routeTo) {
       setRoutePlan(null);
@@ -181,8 +185,7 @@ export default function App() {
     };
   }, [routeFrom, routeTo, routeMinAlt]);
 
-  const toggleLayer = (id: LayerId) =>
-    setLayersVisible((v) => ({ ...v, [id]: !v[id] }));
+  const toggleLayer = (id: LayerId) => setLayersVisible((v) => ({ ...v, [id]: !v[id] }));
 
   const setRouteEnd = (role: "from" | "to", wp: Waypoint) => {
     if (role === "from") setRouteFrom(wp);
@@ -190,16 +193,46 @@ export default function App() {
     setSelected(null);
   };
 
-  const flyRoute = () => {
-    if (!routePlan) return;
-    setSimStart({ lng: routePlan.from.lng, lat: routePlan.from.lat });
-    setSimHeading(Math.round(routePlan.bearingDeg));
-    setSimAlt(routePlan.recommendedAltFt);
-    setSimRunning(true);
-    setFollow(true);
-    setPosMode("sim");
+  const rememberFlight = (from: Waypoint, to: Waypoint) => {
+    setRecents((prev) => {
+      const next = [
+        { from, to },
+        ...prev.filter((r) => !(r.from.icao === from.icao && r.to.icao === to.icao)),
+      ].slice(0, 5);
+      try {
+        localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   };
 
+  // Start a planned flight: seed the ownship at the departure, show the route.
+  const startFlight = () => {
+    if (routeFrom && routeTo) {
+      rememberFlight(routeFrom, routeTo);
+      setSimStart({ lng: routeFrom.lng, lat: routeFrom.lat });
+      if (routePlan) {
+        setSimHeading(Math.round(routePlan.bearingDeg));
+        setSimAlt(routePlan.recommendedAltFt);
+      }
+      setSimRunning(false); // paused at departure for review
+      setFollow(false);
+    }
+    setScreen("map");
+    if (routeFrom && routeTo) {
+      requestAnimationFrame(() => mapRef.current?.fitRoute(routeFrom, routeTo));
+    }
+  };
+
+  const openFreeFlight = () => {
+    setFollow(true);
+    setSimRunning(true);
+    setScreen("map");
+  };
+
+  const flightLabel = routeFrom && routeTo ? `${routeFrom.icao} → ${routeTo.icao}` : null;
   const activeAirspaces = awareness?.inside.map((h) => h.name) ?? [];
 
   return (
@@ -219,84 +252,112 @@ export default function App() {
         onSelect={setSelected}
       />
 
-      <Hud ship={ship} />
-      <div className="left-col">
-        <LayerControl
-          visible={layersVisible}
-          onToggle={toggleLayer}
-          base={basemap}
-          onBase={setBasemap}
-        />
-        <AwarenessPanel awareness={awareness} />
-      </div>
+      {screen === "map" && (
+        <>
+          <TopBar
+            flightLabel={flightLabel}
+            aheadCount={awareness?.ahead.length ?? 0}
+            layersOpen={layersOpen}
+            awareOpen={awareOpen}
+            onBack={() => setScreen("dashboard")}
+            onToggleLayers={() => {
+              setLayersOpen((o) => !o);
+              setAwareOpen(false);
+            }}
+            onToggleAware={() => {
+              setAwareOpen((o) => !o);
+              setLayersOpen(false);
+            }}
+          />
 
-      <Toolbar
-        follow={follow}
-        posMode={posMode}
-        onToggleFollow={() => {
-          const next = !follow;
-          setFollow(next);
-          if (next) mapRef.current?.recenter(ship);
-        }}
-        onResetNorth={() => mapRef.current?.resetNorth()}
-        onTogglePosMode={() => setPosMode((m) => (m === "sim" ? "gps" : "sim"))}
-      />
+          {(layersOpen || awareOpen) && (
+            <div className="map-panel-tl">
+              {layersOpen && (
+                <LayerControl
+                  visible={layersVisible}
+                  onToggle={toggleLayer}
+                  base={basemap}
+                  onBase={setBasemap}
+                />
+              )}
+              {awareOpen && <AwarenessPanel awareness={awareness} />}
+            </div>
+          )}
 
-      {posMode === "sim" && (
-        <SimControl
-          headingDeg={simHeading}
-          altFt={simAlt}
-          gsKt={simGs}
-          running={simRunning}
-          onHeading={wrapHeading}
-          onAlt={(d) => setSimAlt((a) => Math.max(0, a + d))}
-          onSpeed={(d) => setSimGs((g) => Math.max(0, g + d))}
-          onToggleRun={() => setSimRunning((r) => !r)}
-          onStartHere={() => {
-            const c = mapRef.current?.getCenter();
-            if (c) setSimStart(c);
-            setSimRunning(true);
+          <Hud ship={ship} />
+
+          <Toolbar
+            follow={follow}
+            posMode={posMode}
+            onToggleFollow={() => {
+              const next = !follow;
+              setFollow(next);
+              if (next) mapRef.current?.recenter(ship);
+            }}
+            onResetNorth={() => mapRef.current?.resetNorth()}
+            onTogglePosMode={() => setPosMode((m) => (m === "sim" ? "gps" : "sim"))}
+          />
+
+          {posMode === "sim" && (
+            <SimControl
+              headingDeg={simHeading}
+              altFt={simAlt}
+              gsKt={simGs}
+              running={simRunning}
+              onHeading={wrapHeading}
+              onAlt={(d) => setSimAlt((a) => Math.max(0, a + d))}
+              onSpeed={(d) => setSimGs((g) => Math.max(0, g + d))}
+              onToggleRun={() => setSimRunning((r) => !r)}
+              onStartHere={() => {
+                const c = mapRef.current?.getCenter();
+                if (c) setSimStart(c);
+                setSimRunning(true);
+              }}
+            />
+          )}
+
+          <div className="mode-pill panel">
+            <span className={`dot ${ship?.source === "gps" ? "live" : ""}`} />
+            {ship
+              ? ship.source === "gps"
+                ? "GPS fix"
+                : simRunning
+                  ? "Simulated flight"
+                  : "Paused"
+              : "Starting…"}
+          </div>
+
+          {selected && (
+            <InfoPanel
+              feature={selected}
+              onClose={() => setSelected(null)}
+              onSetRoute={setRouteEnd}
+            />
+          )}
+
+          <div className="attrib">openAIP · OurAirports · NWS/AWC · Open-Meteo — advisory only</div>
+        </>
+      )}
+
+      {screen === "dashboard" && (
+        <Dashboard
+          from={routeFrom}
+          to={routeTo}
+          plan={routePlan}
+          minAltFt={routeMinAlt}
+          basemap={basemap}
+          recents={recents}
+          onFrom={setRouteFrom}
+          onTo={setRouteTo}
+          onMinAlt={(d) => setRouteMinAlt((a) => Math.max(0, Math.min(9500, a + d)))}
+          onSwap={() => {
+            setRouteFrom(routeTo);
+            setRouteTo(routeFrom);
           }}
+          onStart={startFlight}
+          onOpenMap={openFreeFlight}
         />
       )}
-
-      <div className="mode-pill panel">
-        <span className={`dot ${ship?.source === "gps" ? "live" : ""}`} />
-        {ship
-          ? ship.source === "gps"
-            ? "GPS fix"
-            : "Simulated flight"
-          : posMode === "gps"
-            ? "Waiting for GPS…"
-            : "Starting…"}
-      </div>
-
-      <RoutePanel
-        from={routeFrom}
-        to={routeTo}
-        plan={routePlan}
-        gsKt={simGs}
-        minAltFt={routeMinAlt}
-        onMinAlt={(d) => setRouteMinAlt((a) => Math.max(0, Math.min(9500, a + d)))}
-        onClear={() => {
-          setRouteFrom(null);
-          setRouteTo(null);
-        }}
-        onFly={flyRoute}
-      />
-
-      {selected && (
-        <InfoPanel
-          feature={selected}
-          onClose={() => setSelected(null)}
-          onSetRoute={setRouteEnd}
-        />
-      )}
-
-      <div className="attrib">
-        Data: openAIP · OurAirports · NWS/AWC · Open-Meteo · © OpenStreetMap ·
-        CARTO — advisory only
-      </div>
 
       <Advisory />
     </div>

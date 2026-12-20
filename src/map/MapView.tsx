@@ -31,6 +31,7 @@ export interface MapHandle {
   recenter: (ship: Ownship | null) => void;
   resetNorth: () => void;
   getCenter: () => { lng: number; lat: number } | null;
+  fitRoute: (a: { lng: number; lat: number }, b: { lng: number; lat: number }) => void;
 }
 
 interface Props {
@@ -94,6 +95,15 @@ function MapViewInner(
     getCenter: () => {
       const c = mapRef.current?.getCenter();
       return c ? { lng: c.lng, lat: c.lat } : null;
+    },
+    fitRoute: (a, b) => {
+      mapRef.current?.fitBounds(
+        [
+          [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat)],
+          [Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)],
+        ],
+        { padding: 90, duration: 600, maxZoom: 11 },
+      );
     },
   }));
 

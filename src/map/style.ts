@@ -39,6 +39,14 @@ const RASTER: Record<BaseMap, { tiles: string[]; attribution: string; opacity: n
   },
 };
 
+/** A concrete base-map tile URL (for warming the offline cache). */
+export function baseTileUrl(base: BaseMap, z: number, x: number, y: number): string {
+  return RASTER[base].tiles[0]
+    .replace("{z}", String(z))
+    .replace("{x}", String(x))
+    .replace("{y}", String(y));
+}
+
 export function baseStyle(base: BaseMap): StyleSpecification {
   const b = RASTER[base];
   return {
