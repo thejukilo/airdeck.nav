@@ -8,12 +8,20 @@ export type BaseMap = "plain" | "topo" | "night" | "vfr";
  * build time (comma-separated, one hosted .pmtiles per region) to enable it.
  * Advisory only — not an official chart, not for primary navigation.
  */
-export const CHART_PMTILES_URLS: string[] = (
-  (import.meta.env.VITE_CHART_PMTILES_URLS as string | undefined) ?? ""
-)
+// Hosted open flightmaps chart regions (Cloudflare R2). Public URLs, so it's
+// fine to default them here; VITE_CHART_PMTILES_URLS overrides if set.
+const R2 = "https://pub-e88b26d95c3045839ba14a0eeaaf1739.r2.dev";
+const DEFAULT_CHART_URLS = [
+  `${R2}/ech.pmtiles`, // Switzerland
+  `${R2}/ed.pmtiles`, // Germany
+  `${R2}/enl.pmtiles`, // Netherlands
+  `${R2}/eb.pmtiles`, // Belgium / Luxembourg
+];
+const envUrls = ((import.meta.env.VITE_CHART_PMTILES_URLS as string | undefined) ?? "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
+export const CHART_PMTILES_URLS: string[] = envUrls.length ? envUrls : DEFAULT_CHART_URLS;
 export const CHART_AVAILABLE = CHART_PMTILES_URLS.length > 0;
 
 /**
