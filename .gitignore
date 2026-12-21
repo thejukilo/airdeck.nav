@@ -11,3 +11,6 @@ npm-debug.log*
 !.env.example
 dev-dist
 *.tsbuildinfo
+
+# Self-hosted chart tiles (host on R2/Blob, not git)
+public/charts/*.pmtiles

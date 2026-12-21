@@ -4,13 +4,17 @@ export type BaseMap = "plain" | "topo" | "night" | "vfr";
 
 /**
  * Self-hosted VFR chart (open flightmaps), served as a single PMTiles file over
- * HTTP range requests — no tile server needed. Set VITE_CHART_PMTILES_URL at
- * build time to the hosted .pmtiles URL to enable the "VFR chart" base.
+ * HTTP range requests — no tile server needed. Set VITE_CHART_PMTILES_URLS at
+ * build time (comma-separated, one hosted .pmtiles per region) to enable it.
  * Advisory only — not an official chart, not for primary navigation.
  */
-export const CHART_PMTILES_URL: string | undefined = import.meta.env
-  .VITE_CHART_PMTILES_URL as string | undefined;
-export const CHART_AVAILABLE = Boolean(CHART_PMTILES_URL);
+export const CHART_PMTILES_URLS: string[] = (
+  (import.meta.env.VITE_CHART_PMTILES_URLS as string | undefined) ?? ""
+)
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+export const CHART_AVAILABLE = CHART_PMTILES_URLS.length > 0;
 
 /**
  * Base map styles (free raster, zero keys). The openAIP aeronautical overlay is
@@ -58,20 +62,32 @@ export function baseTileUrl(base: BaseMap, z: number, x: number, y: number): str
 }
 
 export function baseStyle(base: BaseMap): StyleSpecification {
-  // Self-hosted open flightmaps VFR chart (PMTiles raster).
-  if (base === "vfr" && CHART_PMTILES_URL) {
+  // Self-hosted open flightmaps VFR chart (PMTiles raster), drawn on top of a
+  // light base so missing chart tiles / out-of-region areas fall through to the
+  // base map instead of blank white.
+  if (base === "vfr" && CHART_AVAILABLE) {
+    const under = RASTER.plain;
+    const sources: StyleSpecification["sources"] = {
+      basemap: { type: "raster", tiles: under.tiles, tileSize: 256, attribution: under.attribution },
+    };
+    const chartLayers = CHART_PMTILES_URLS.map((url, i) => {
+      sources[`vfrchart-${i}`] = {
+        type: "raster",
+        url: `pmtiles://${url}`,
+        tileSize: 256,
+        // Attribution only on the first source — MapLibre rejects `undefined`.
+        ...(i === 0 ? { attribution: "© open flightmaps — advisory, not for navigation" } : {}),
+      };
+      return { id: `vfrchart-${i}`, type: "raster" as const, source: `vfrchart-${i}` };
+    });
     return {
       version: 8,
       glyphs: "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
-      sources: {
-        basemap: {
-          type: "raster",
-          url: `pmtiles://${CHART_PMTILES_URL}`,
-          tileSize: 256,
-          attribution: "© open flightmaps — advisory, not for navigation",
-        },
-      },
-      layers: [{ id: "basemap", type: "raster", source: "basemap" }],
+      sources,
+      layers: [
+        { id: "basemap", type: "raster", source: "basemap", paint: { "raster-opacity": 0.55 } },
+        ...chartLayers,
+      ],
     };
   }
   // Fall back to a free base if "vfr" is selected without a configured chart.

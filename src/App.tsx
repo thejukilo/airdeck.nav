@@ -79,7 +79,7 @@ export default function App() {
   const [simAlt, setSimAlt] = useState(2000);
   const [simGs, setSimGs] = useState(110);
   const [simRunning, setSimRunning] = useState(true);
-  const [simStart, setSimStart] = useState({ lng: 5.2, lat: 52.4 });
+  const [simStart, setSimStart] = useState({ lng: 8.54, lat: 47.37 });
 
   const mapRef = useRef<MapHandle>(null);
   const ship = useOwnship(

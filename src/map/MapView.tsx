@@ -119,8 +119,8 @@ function MapViewInner(
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: baseStyle(basemap),
-      center: [5.2, 52.4],
-      zoom: 8.5,
+      center: [8.4, 47.1],
+      zoom: 8,
       attributionControl: false,
       dragRotate: true,
       pitchWithRotate: true,

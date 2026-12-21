@@ -2,8 +2,8 @@
 /// <reference types="vite-plugin-pwa/client" />
 
 interface ImportMetaEnv {
-  /** Hosted open flightmaps VFR chart, as a PMTiles URL. Enables the "VFR chart" base. */
-  readonly VITE_CHART_PMTILES_URL?: string;
+  /** Comma-separated hosted open flightmaps VFR chart PMTiles URLs (one per region). */
+  readonly VITE_CHART_PMTILES_URLS?: string;
 }
 
 interface ImportMeta {
