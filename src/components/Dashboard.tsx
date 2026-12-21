@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AirportSearch } from "./AirportSearch";
+import { Account } from "./Account";
 import { prepareFlight, type PrepProgress } from "../flight/prepare";
 import type { RoutePlan, Waypoint } from "../nav/route";
 import type { BaseMap } from "../map/style";
@@ -125,6 +126,8 @@ export function Dashboard({
             </div>
           )}
         </section>
+
+        <Account />
 
         {recents.length > 0 && (
           <section className="dash-recents">
