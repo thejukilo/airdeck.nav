@@ -1,6 +1,16 @@
 import type { StyleSpecification } from "maplibre-gl";
 
-export type BaseMap = "plain" | "topo" | "night";
+export type BaseMap = "plain" | "topo" | "night" | "vfr";
+
+/**
+ * Self-hosted VFR chart (open flightmaps), served as a single PMTiles file over
+ * HTTP range requests — no tile server needed. Set VITE_CHART_PMTILES_URL at
+ * build time to the hosted .pmtiles URL to enable the "VFR chart" base.
+ * Advisory only — not an official chart, not for primary navigation.
+ */
+export const CHART_PMTILES_URL: string | undefined = import.meta.env
+  .VITE_CHART_PMTILES_URL as string | undefined;
+export const CHART_AVAILABLE = Boolean(CHART_PMTILES_URL);
 
 /**
  * Base map styles (free raster, zero keys). The openAIP aeronautical overlay is
@@ -9,7 +19,7 @@ export type BaseMap = "plain" | "topo" | "night";
  *   - topo  → OpenTopoMap: terrain, contours, roads — full chart context.
  *   - night → CARTO dark: low-glare cockpit backdrop.
  */
-const RASTER: Record<BaseMap, { tiles: string[]; attribution: string; opacity: number }> = {
+const RASTER: Record<"plain" | "topo" | "night", { tiles: string[]; attribution: string; opacity: number }> = {
   plain: {
     tiles: [
       "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
@@ -41,14 +51,31 @@ const RASTER: Record<BaseMap, { tiles: string[]; attribution: string; opacity: n
 
 /** A concrete base-map tile URL (for warming the offline cache). */
 export function baseTileUrl(base: BaseMap, z: number, x: number, y: number): string {
-  return RASTER[base].tiles[0]
+  return RASTER[base === "vfr" ? "topo" : base].tiles[0]
     .replace("{z}", String(z))
     .replace("{x}", String(x))
     .replace("{y}", String(y));
 }
 
 export function baseStyle(base: BaseMap): StyleSpecification {
-  const b = RASTER[base];
+  // Self-hosted open flightmaps VFR chart (PMTiles raster).
+  if (base === "vfr" && CHART_PMTILES_URL) {
+    return {
+      version: 8,
+      glyphs: "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
+      sources: {
+        basemap: {
+          type: "raster",
+          url: `pmtiles://${CHART_PMTILES_URL}`,
+          tileSize: 256,
+          attribution: "© open flightmaps — advisory, not for navigation",
+        },
+      },
+      layers: [{ id: "basemap", type: "raster", source: "basemap" }],
+    };
+  }
+  // Fall back to a free base if "vfr" is selected without a configured chart.
+  const b = RASTER[base === "vfr" ? "topo" : base];
   return {
     version: 8,
     glyphs: "https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",

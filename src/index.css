@@ -1378,3 +1378,9 @@ button {
   font-size: 13px;
   color: var(--text-dim);
 }
+
+.layer-note {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 500;
+}

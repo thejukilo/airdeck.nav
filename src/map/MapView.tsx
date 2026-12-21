@@ -7,7 +7,13 @@ import {
 } from "react";
 import maplibregl, { Map as MlMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { Protocol } from "pmtiles";
 import type { FeatureCollection, LineString } from "geojson";
+
+// Register the pmtiles:// protocol once so the self-hosted VFR chart (a single
+// PMTiles raster file over HTTP range requests) can be used as a base source.
+const pmtilesProtocol = new Protocol();
+maplibregl.addProtocol("pmtiles", pmtilesProtocol.tile);
 import { baseStyle, type BaseMap } from "./style";
 import {
   addAeroLayers,
@@ -227,11 +233,15 @@ function MapViewInner(
   function applyVisibility() {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
+    // The VFR chart base already draws airspace / reporting points, so hide our
+    // own overlay + labels on it to avoid double-rendering.
+    const vfr = basemap === "vfr";
+    const suppressed = new Set(vfr ? ["chart", "restrictions", "reporting"] : []);
     for (const [id, vis] of Object.entries(layersVisible)) {
-      setLayerVisible(map, id, vis);
+      setLayerVisible(map, id, vis && !suppressed.has(id));
     }
   }
-  useEffect(applyVisibility, [layersVisible]);
+  useEffect(applyVisibility, [layersVisible, basemap]);
 
   // --- Ownship position ---------------------------------------------------
   function pushOwnship() {

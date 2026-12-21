@@ -16,7 +16,7 @@ import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
 import { fetchMetars, fetchWindField, type Metar, type WindPoint } from "./data/weather";
 import { fetchAirspaces, fetchReportingPoints } from "./data/aero";
 import { DEFAULT_BBOX } from "./data/region";
-import type { BaseMap } from "./map/style";
+import { CHART_AVAILABLE, type BaseMap } from "./map/style";
 import type { AeroData, AirspaceProps, LayerId, ReportingPoints } from "./data/aero";
 
 const METAR_REFRESH_MS = 5 * 60 * 1000;
@@ -42,7 +42,7 @@ function loadRecents(): RecentFlight[] {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("dashboard");
-  const [basemap, setBasemap] = useState<BaseMap>("topo");
+  const [basemap, setBasemap] = useState<BaseMap>(CHART_AVAILABLE ? "vfr" : "topo");
   const [follow, setFollow] = useState(true);
   const [posMode, setPosMode] = useState<PositionMode>("sim");
   const [selected, setSelected] = useState<SelectedFeature | null>(null);
