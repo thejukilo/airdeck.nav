@@ -25,6 +25,10 @@ export interface AirspaceHit {
   ceilFt: number;
   /** ownship altitude vs the airspace band */
   vertical: Vertical;
+  /** vertical gap (ft) to the boundary that matters: climb room to the floor
+   *  when below, height above the ceiling when above, margin to the nearest
+   *  edge when inside. */
+  altMarginFt: number;
   /** present only for "ahead" results */
   distanceNm?: number;
   etaMin?: number;
@@ -135,15 +139,24 @@ export function computeAwareness(
 
   const hitFor = (f: Poly, vertical: Vertical): AirspaceHit => {
     const p = f.properties;
+    const floorFt = parseAltFt(p.lower);
+    const ceilFt = parseAltFt(p.upper) || UNLIMITED;
+    const altMarginFt =
+      vertical === "below"
+        ? floorFt - ship.alt // climb room before you'd enter
+        : vertical === "above"
+          ? ship.alt - ceilFt // how far above the top you are
+          : Math.min(ship.alt - floorFt, ceilFt - ship.alt); // nearest edge
     return {
       name: p.name || p.typeName || "Airspace",
       category: p.category,
       class: p.class,
       lower: p.lower,
       upper: p.upper,
-      floorFt: parseAltFt(p.lower),
-      ceilFt: parseAltFt(p.upper) || UNLIMITED,
+      floorFt,
+      ceilFt,
       vertical,
+      altMarginFt,
     };
   };
 
@@ -153,12 +166,11 @@ export function computeAwareness(
       containingNow.add(f);
       const floorFt = parseAltFt(f.properties.lower);
       const ceilFt = parseAltFt(f.properties.upper) || UNLIMITED;
-      // Only list airspace you're actually within vertically too — a TMA whose
-      // floor is far above you (e.g. CTA at FL100 while you're at 3000') is not
-      // something you're "in".
-      if (verticalOf(ship.alt, floorFt, ceilFt) === "inside") {
-        inside.push(hitFor(f, "inside"));
-      }
+      // Surface EVERY airspace you're laterally within — not just the ones
+      // you're vertically inside. Being under a TMA floor (e.g. at 1500' below a
+      // 5500' base) is exactly what a VFR pilot needs to see so they don't climb
+      // into it; the vertical relationship + margin carry that.
+      inside.push(hitFor(f, verticalOf(ship.alt, floorFt, ceilFt)));
     }
   }
 
@@ -181,7 +193,12 @@ export function computeAwareness(
     ahead.push(hit);
   }
 
-  inside.sort((a, b) => Number(a.vertical !== "inside") - Number(b.vertical !== "inside"));
+  // Priority: you're actually inside (bust) → under a floor (climb caution,
+  // tightest margin first) → above a ceiling (least critical).
+  const rank = (v: Vertical) => (v === "inside" ? 0 : v === "below" ? 1 : 2);
+  inside.sort(
+    (a, b) => rank(a.vertical) - rank(b.vertical) || a.altMarginFt - b.altMarginFt,
+  );
   ahead.sort((a, b) => (a.distanceNm ?? 0) - (b.distanceNm ?? 0));
-  return { inside, ahead: ahead.slice(0, 5) };
+  return { inside: inside.slice(0, 5), ahead: ahead.slice(0, 5) };
 }

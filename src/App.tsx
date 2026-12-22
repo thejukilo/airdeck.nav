@@ -262,7 +262,10 @@ export default function App() {
   };
 
   const flightLabel = routeFrom && routeTo ? `${routeFrom.icao} → ${routeTo.icao}` : null;
-  const activeAirspaces = awareness?.inside.map((h) => h.name) ?? [];
+  // Strong "you're inside" highlight only for actual busts (vertically inside),
+  // not every TMA footprint you're flying under.
+  const activeAirspaces =
+    awareness?.inside.filter((h) => h.vertical === "inside").map((h) => h.name) ?? [];
 
   return (
     <div className="app">

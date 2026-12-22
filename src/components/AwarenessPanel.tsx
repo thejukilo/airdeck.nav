@@ -12,6 +12,9 @@ function fmtEte(min?: number) {
   if (min == null) return "";
   return min < 1 ? "<1 min" : `${Math.round(min)} min`;
 }
+function fmtFt(n: number) {
+  return `${Math.max(0, Math.round(n)).toLocaleString()} ft`;
+}
 
 type Level = "ok" | "warn" | "danger";
 
@@ -33,9 +36,19 @@ function aheadAdvice(h: AirspaceHit): { text: string; level: Level } {
 }
 
 function insideTag(h: AirspaceHit): { text: string; level: Level } {
-  if (h.vertical === "above") return { text: "below you", level: "ok" };
-  if (h.vertical === "below") return { text: "above you", level: "ok" };
+  // Airspace below you (you're above its ceiling) — least critical.
+  if (h.vertical === "above") return { text: `${fmtFt(h.altMarginFt)} above top`, level: "ok" };
+  // Airspace above you (you're under its floor) — climb caution.
+  if (h.vertical === "below") return { text: `${fmtFt(h.altMarginFt)} to base`, level: "warn" };
+  // You're vertically inside it — a bust / clearance needed.
   return { text: isRestricted(h.category) ? "RESTRICTED" : "INSIDE", level: "danger" };
+}
+
+/** Second line under an "around you" row: the actionable vertical advice. */
+function insideAdvice(h: AirspaceHit): string {
+  if (h.vertical === "below") return `Base ${h.lower} — stay below`;
+  if (h.vertical === "above") return `Top ${h.upper} — clear above`;
+  return `${h.class ? `Class ${h.class} · ` : ""}${h.lower}–${h.upper}`;
 }
 
 export function AwarenessPanel({ awareness }: { awareness: Awareness | null }) {
@@ -65,7 +78,7 @@ export function AwarenessPanel({ awareness }: { awareness: Awareness | null }) {
     <div className="aware panel">
       {inside.length > 0 && (
         <div className="aware-section">
-          <div className="aware-head">You are in</div>
+          <div className="aware-head">Around you</div>
           {inside.map((h, i) => {
             const tag = insideTag(h);
             return (
@@ -74,10 +87,7 @@ export function AwarenessPanel({ awareness }: { awareness: Awareness | null }) {
                   <span className="aware-name">{h.name}</span>
                   <span className={`aware-chip ${tag.level}`}>{tag.text}</span>
                 </div>
-                <div className="aware-sub">
-                  {h.class ? `Class ${h.class} · ` : ""}
-                  {h.lower}–{h.upper}
-                </div>
+                <div className="aware-sub">{insideAdvice(h)}</div>
               </div>
             );
           })}
