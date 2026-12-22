@@ -86,8 +86,7 @@ async function loadAirports(
 
 /**
  * Airspace comes from the live /api/airspaces function (openAIP). Fetched for a
- * window around the aircraft (not the whole continent) so the 1000-feature API
- * cap never truncates the airspace you actually care about.
+ * window around the aircraft (not the whole continent) to keep responses small.
  *
  * Returns null when live data isn't available. Never substitute sample data
  * here: the awareness panel would report "Clear" where we simply don't know.
@@ -95,8 +94,15 @@ async function loadAirports(
 export async function fetchAirspaces(
   bbox: [number, number, number, number],
 ): Promise<AeroData["airspaces"] | null> {
+  // Snap outward to a half-degree grid so requests share the CDN cache.
+  const grid = [
+    Math.floor(bbox[0] * 2) / 2,
+    Math.floor(bbox[1] * 2) / 2,
+    Math.ceil(bbox[2] * 2) / 2,
+    Math.ceil(bbox[3] * 2) / 2,
+  ];
   try {
-    const res = await fetch(`/api/airspaces?bbox=${bbox.join(",")}`);
+    const res = await fetch(`/api/airspaces?bbox=${grid.join(",")}`);
     if (res.ok) {
       // `source` is only set on a real openAIP answer (older cached responses
       // could be an empty 200 when the key was missing).
