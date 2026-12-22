@@ -34,6 +34,9 @@ export interface AirspaceHit {
   etaMin?: number;
 }
 
+/** Whether the awareness result can be trusted. Only "ok" may ever read "Clear". */
+export type AirspaceStatus = "loading" | "ok" | "unavailable" | "no-position";
+
 export interface Awareness {
   inside: AirspaceHit[];
   ahead: AirspaceHit[];
@@ -193,11 +196,12 @@ export function computeAwareness(
     ahead.push(hit);
   }
 
-  // Priority: you're actually inside (bust) → under a floor (climb caution,
+  // Priority: inside restricted → inside controlled → under a floor (climb caution,
   // tightest margin first) → above a ceiling (least critical).
-  const rank = (v: Vertical) => (v === "inside" ? 0 : v === "below" ? 1 : 2);
+  const rank = (h: AirspaceHit) =>
+    h.vertical === "inside" ? (h.category === "restricted" ? 0 : 1) : h.vertical === "below" ? 2 : 3;
   inside.sort(
-    (a, b) => rank(a.vertical) - rank(b.vertical) || a.altMarginFt - b.altMarginFt,
+    (a, b) => rank(a) - rank(b) || a.altMarginFt - b.altMarginFt,
   );
   ahead.sort((a, b) => (a.distanceNm ?? 0) - (b.distanceNm ?? 0));
   return { inside: inside.slice(0, 5), ahead: ahead.slice(0, 5) };

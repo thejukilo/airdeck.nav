@@ -9,8 +9,8 @@ export const config = { runtime: "edge" };
  *   GET /api/airspaces?bbox=minLng,minLat,maxLng,maxLat
  *
  * Requires OPENAIP_API_KEY in the environment (free key from openaip.net).
- * Without it we return an empty collection so the client falls back to the
- * bundled sample.
+ * Any failure (no key, upstream error, truncated result) is a non-2xx response,
+ * so the client can say "airspace data unavailable" instead of "clear".
  */
 
 // openAIP V2 numeric enums (best-effort; values render even if a code is new).
@@ -24,6 +24,8 @@ const CLASS: Record<number, string> = {
   0: "A", 1: "B", 2: "C", 3: "D", 4: "E", 5: "F", 6: "G", 8: "UNCL",
 };
 const UNIT_FL = 6; // openAIP altitude unit: 6 = flight level
+const UNIT_METER = 0;
+const MAX_PAGES = 5;
 const DATUM: Record<number, string> = { 0: "AGL", 1: "MSL", 2: "STD" };
 
 type Limit = { value?: number; unit?: number | string; referenceDatum?: number | string };
@@ -38,8 +40,8 @@ const typeName = (t: unknown): string =>
  */
 function category(t: unknown): string {
   const n = (typeof t === "string" ? t : TYPE_NAME[t as number] ?? "").toUpperCase();
-  if (["RESTRICTED", "DANGER", "PROHIBITED"].includes(n)) return "restricted";
-  if (["CTR", "ATZ"].includes(n)) return "ctr";
+  if (["RESTRICTED", "DANGER", "PROHIBITED", "TRA", "TSA"].includes(n)) return "restricted";
+  if (["CTR", "ATZ", "MATZ"].includes(n)) return "ctr";
   if (["TMA", "CTA", "TIA"].includes(n)) return "tma";
   if (["RMZ", "TMZ"].includes(n)) return "rmz";
   if (["FIR", "UIR"].includes(n)) return "fir";
@@ -52,7 +54,7 @@ const icaoClass = (c: unknown): string =>
 function fmtLimit(l: Limit | string | undefined): string {
   if (!l) return "";
   if (typeof l === "string") return l;
-  const v = l.value ?? 0;
+  const v = l.unit === UNIT_METER ? Math.round((l.value ?? 0) * 3.28084) : l.value ?? 0;
   const isFL =
     l.unit === UNIT_FL || (typeof l.unit === "string" && l.unit.toUpperCase() === "FL");
   const datum =
@@ -82,23 +84,34 @@ export default async function handler(req: Request): Promise<Response> {
   const [minLng, minLat, maxLng, maxLat] = parseBbox(new URL(req.url));
 
   if (!key) {
-    return json({
-      type: "FeatureCollection",
-      features: [],
-      note: "Set OPENAIP_API_KEY to enable live airspace.",
-    });
+    return json({ error: "OPENAIP_API_KEY is not set" }, 0, 503);
   }
 
   const api =
     `https://api.core.openaip.net/api/airspaces` +
     `?bbox=${minLng},${minLat},${maxLng},${maxLat}&limit=1000`;
   try {
-    const r = await fetch(api, {
-      headers: { "x-openaip-api-key": key, accept: "application/json" },
-    });
-    if (!r.ok) throw new Error(`openAIP ${r.status}`);
-    const data = await r.json();
-    const items: Record<string, unknown>[] = data.items ?? (Array.isArray(data) ? data : []);
+    const items: Record<string, unknown>[] = [];
+    let totalPages = 1;
+    for (let page = 1; page <= totalPages; page++) {
+      if (page > MAX_PAGES) throw new Error("openAIP result too large, narrow the bbox");
+      const r = await fetch(`${api}&page=${page}`, {
+        headers: {
+          "x-openaip-api-key": key,
+          accept: "application/json",
+          "user-agent": "AirdeckNav/0.1 (+https://nav.airdeck.ch)",
+        },
+      });
+      if (!r.ok) {
+        // Pass on openAIP's reason (never the key) so a bad key is diagnosable.
+        const reason = (await r.text()).split(key).join("***").slice(0, 300);
+        throw new Error(`openAIP ${r.status}: ${reason}`);
+      }
+      const data = await r.json();
+      if (!Array.isArray(data.items)) throw new Error("openAIP: unexpected response");
+      items.push(...data.items);
+      totalPages = data.totalPages ?? 1;
+    }
     const features = items
       .filter((a) => a.geometry)
       .map((a) => ({
@@ -118,6 +131,6 @@ export default async function handler(req: Request): Promise<Response> {
       86400,
     );
   } catch (err) {
-    return json({ error: String(err), type: "FeatureCollection", features: [] }, 0, 502);
+    return json({ error: String(err) }, 0, 502);
   }
 }

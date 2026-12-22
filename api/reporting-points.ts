@@ -29,7 +29,11 @@ export default async function handler(req: Request): Promise<Response> {
     `?bbox=${minLng},${minLat},${maxLng},${maxLat}&limit=1000`;
   try {
     const r = await fetch(api, {
-      headers: { "x-openaip-api-key": key, accept: "application/json" },
+      headers: {
+        "x-openaip-api-key": key,
+        accept: "application/json",
+        "user-agent": "AirdeckNav/0.1 (+https://nav.airdeck.ch)",
+      },
     });
     if (!r.ok) throw new Error(`openAIP ${r.status}`);
     const data = await r.json();

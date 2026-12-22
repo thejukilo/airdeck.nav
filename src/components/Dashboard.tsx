@@ -15,6 +15,8 @@ interface Props {
   from: Waypoint | null;
   to: Waypoint | null;
   plan: RoutePlan | null;
+  /** route was planned without live airspace data */
+  airspaceUnchecked: boolean;
   minAltFt: number;
   maxAltFt: number;
   aircraft: Aircraft;
@@ -34,6 +36,7 @@ export function Dashboard({
   from,
   to,
   plan,
+  airspaceUnchecked,
   minAltFt,
   maxAltFt,
   aircraft,
@@ -139,8 +142,8 @@ export function Dashboard({
                 </div>
               )}
               <div className="dash-stat">
-                <span className="v">{plan.crossings.length}</span>
-                <span className="k">airspace crossed</span>
+                <span className="v">{airspaceUnchecked ? "?" : plan.crossings.length}</span>
+                <span className="k">{airspaceUnchecked ? "airspace not checked" : "airspace crossed"}</span>
               </div>
             </div>
           )}
