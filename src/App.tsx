@@ -63,7 +63,9 @@ export default function App() {
 
   // Map tools open on demand (keeps the map uncluttered by default).
   const [layersOpen, setLayersOpen] = useState(false);
-  const [awareOpen, setAwareOpen] = useState(false);
+  // Awareness is shown by default — the panel self-hides when nothing is nearby,
+  // so it only appears when there's airspace to warn about.
+  const [awareOpen, setAwareOpen] = useState(true);
 
   const [layersVisible, setLayersVisible] = useState<Record<LayerId, boolean>>({
     chart: true,

@@ -233,12 +233,21 @@ function MapViewInner(
   function applyVisibility() {
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    // The VFR chart base already draws airspace / reporting points, so hide our
-    // own overlay + labels on it to avoid double-rendering.
-    const vfr = basemap === "vfr";
-    const suppressed = new Set(vfr ? ["chart", "restrictions", "reporting"] : []);
     for (const [id, vis] of Object.entries(layersVisible)) {
-      setLayerVisible(map, id, vis && !suppressed.has(id));
+      setLayerVisible(map, id, vis);
+    }
+    // On the VFR chart base, the chart already draws its own topo + airspace
+    // labels + reporting points, so hide OUR duplicates — but KEEP the airspace
+    // fill (invisible tap target) and the yellow "you are in" highlight, which
+    // the chart doesn't provide.
+    if (basemap === "vfr") {
+      const hide = ["aipchart", "airspaces-restrict-label", "reporting-symbol", "reporting-label"];
+      for (const l of hide) {
+        if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", "none");
+      }
+      for (const l of ["airspaces-fill", "airspaces-active"]) {
+        if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", "visible");
+      }
     }
   }
   useEffect(applyVisibility, [layersVisible, basemap]);
