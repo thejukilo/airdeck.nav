@@ -87,6 +87,7 @@ export function planRoute(
   airspaces: Poly[],
   minAltFt = 1500,
   maxAltFt = MAX_ALT,
+  hazards: Feature<Polygon | MultiPolygon>[] = [],
 ): RoutePlan {
   const alts = candidateAlts(minAltFt, maxAltFt);
   const relevant = airspaces.filter((f) => f.geometry && WEIGHT[f.properties.category]);
@@ -152,6 +153,26 @@ export function planRoute(
         if (inPolygon(pt, f.geometry)) {
           const idx = cy * cols + cx;
           if (w > pen[idx]) pen[idx] = w;
+        }
+      }
+    }
+  }
+
+  // Severe-weather (SIGMET) areas are hard obstacles at any altitude — VFR can't
+  // overfly a convective top, so the route must route laterally around them.
+  const HAZARD_WEIGHT = 50;
+  for (const f of hazards) {
+    if (!f.geometry) continue;
+    const [bx0, by0, bx1, by1] = bboxOf(f.geometry);
+    const cx0 = Math.max(0, Math.floor((bx0 - minLng) / cell));
+    const cx1 = Math.min(cols - 1, Math.ceil((bx1 - minLng) / cell));
+    const cy0 = Math.max(0, Math.floor((by0 - minLat) / cell));
+    const cy1 = Math.min(rows - 1, Math.ceil((by1 - minLat) / cell));
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        if (inPolygon({ lng: nodeLng(cx), lat: nodeLat(cy) }, f.geometry)) {
+          const idx = cy * cols + cx;
+          if (HAZARD_WEIGHT > pen[idx]) pen[idx] = HAZARD_WEIGHT;
         }
       }
     }
@@ -316,6 +337,19 @@ export function planRoute(
       lower: f.properties.lower,
       upper: f.properties.upper,
     }));
+  // Severe-weather areas the route still clips (couldn't fully route around).
+  for (const f of hazards) {
+    if (f.geometry && dense.some((p) => inPolygon(p, f.geometry))) {
+      const hz = (f.properties ?? {}) as { hazard?: string };
+      crossings.unshift({
+        name: `${hz.hazard ?? "SIGMET"} (severe wx)`,
+        category: "hazard",
+        class: "",
+        lower: "",
+        upper: "",
+      });
+    }
+  }
 
   return {
     from,

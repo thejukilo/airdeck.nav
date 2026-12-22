@@ -44,6 +44,10 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
   });
+  map.addSource("sigmet", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
 
   // --- openAIP rendered chart overlay (airspace bands, navaids, reporting
   //     points, airports) on top of the topo base. Proxied to keep the key
@@ -191,6 +195,50 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
     minzoom: 8,
   });
 
+  // --- Severe weather (SIGMET hazard areas) -------------------------------
+  const hazColor: ExpressionSpecification = [
+    "match",
+    ["get", "hazard"],
+    "CONVECTIVE", "#e23030",
+    "TS", "#e23030",
+    "TURB", "#e07b00",
+    "ICE", "#8a5cff",
+    "MTW", "#0e9aa7",
+    "IFR", "#b53f8f",
+    "VA", "#8a5608",
+    "TC", "#c01010",
+    "#e23030",
+  ];
+  map.addLayer({
+    id: "sigmet-fill",
+    type: "fill",
+    source: "sigmet",
+    paint: { "fill-color": hazColor, "fill-opacity": 0.16 },
+  });
+  map.addLayer({
+    id: "sigmet-line",
+    type: "line",
+    source: "sigmet",
+    paint: { "line-color": hazColor, "line-width": 2, "line-dasharray": [2, 1.5] },
+  });
+  map.addLayer({
+    id: "sigmet-label",
+    type: "symbol",
+    source: "sigmet",
+    layout: {
+      "text-field": ["get", "hazard"],
+      "text-size": 12,
+      "text-font": ["Noto Sans Bold"],
+      "symbol-placement": "point",
+    },
+    paint: {
+      "text-color": hazColor,
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.8,
+    },
+    minzoom: 5,
+  });
+
   // --- Weather (live METAR: wind + flight category) -----------------------
   const catColor: ExpressionSpecification = [
     "match",
@@ -273,6 +321,7 @@ const AERO_LAYER_IDS: Record<string, string[]> = {
   chart: ["aipchart"],
   restrictions: ["airspaces-fill", "airspaces-active", "airspaces-restrict-label"],
   reporting: ["reporting-symbol", "reporting-label"],
+  hazard: ["sigmet-fill", "sigmet-line", "sigmet-label"],
   airports: ["airports-symbol", "airports-label"],
   weather: ["weather-circle"],
   wind: ["windfield-arrow", "windfield-label"],

@@ -61,6 +61,13 @@ export function InfoPanel({ feature, onClose, onSetRoute }: Props) {
     if (p.tempC != null) items.push({ k: "Temp", v: `${Math.round(Number(p.tempC))}°C` });
     if (p.dewpC != null) items.push({ k: "Dewpoint", v: `${Math.round(Number(p.dewpC))}°C` });
     if (p.qnhHpa != null) items.push({ k: "QNH", v: `${Math.round(Number(p.qnhHpa))} hPa` });
+  } else if (feature.kind === "hazard") {
+    title = `${p.hazard ?? "SIGMET"} SIGMET`;
+    tag = "SEVERE WX";
+    sub = String(p.fir ?? "");
+    if (p.base != null) items.push({ k: "Base", v: String(p.base) });
+    if (p.top != null) items.push({ k: "Top", v: String(p.top) });
+    if (p.validTo) items.push({ k: "Valid to", v: String(p.validTo) });
   } else if (feature.kind === "reporting") {
     title = String(p.name ?? "");
     tag = "VFR POINT";
@@ -102,7 +109,7 @@ export function InfoPanel({ feature, onClose, onSetRoute }: Props) {
           ))}
         </div>
       )}
-      {feature.kind === "weather" && p.raw ? (
+      {(feature.kind === "weather" || feature.kind === "hazard") && p.raw ? (
         <div className="info-raw">{String(p.raw)}</div>
       ) : null}
       {feature.kind === "airport" && feature.lngLat && onSetRoute ? (

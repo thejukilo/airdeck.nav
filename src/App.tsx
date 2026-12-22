@@ -14,7 +14,14 @@ import { useOwnship, type PositionMode } from "./nav/useOwnship";
 import { computeAwareness, type Awareness } from "./nav/airspace";
 import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
 import { loadAircraft, saveAircraft, type Aircraft } from "./flight/aircraft";
-import { fetchMetars, fetchWindField, type Metar, type WindPoint } from "./data/weather";
+import {
+  fetchMetars,
+  fetchWindField,
+  fetchSigmets,
+  type Metar,
+  type WindPoint,
+  type Sigmets,
+} from "./data/weather";
 import { fetchAirspaces, fetchReportingPoints } from "./data/aero";
 import { DEFAULT_BBOX } from "./data/region";
 import { CHART_AVAILABLE, type BaseMap } from "./map/style";
@@ -49,6 +56,7 @@ export default function App() {
   const [selected, setSelected] = useState<SelectedFeature | null>(null);
   const [metars, setMetars] = useState<Metar[]>([]);
   const [windField, setWindField] = useState<WindPoint[]>([]);
+  const [sigmets, setSigmets] = useState<Sigmets>({ type: "FeatureCollection", features: [] });
   const [awareness, setAwareness] = useState<Awareness | null>(null);
   const [airspaces, setAirspaces] = useState<AeroData["airspaces"]>(EMPTY_AIRSPACES);
   const [reportingPoints, setReportingPoints] = useState<ReportingPoints>({
@@ -72,6 +80,7 @@ export default function App() {
 
   const [layersVisible, setLayersVisible] = useState<Record<LayerId, boolean>>({
     chart: true,
+    hazard: true,
     restrictions: true,
     reporting: true,
     wind: true,
@@ -144,6 +153,7 @@ export default function App() {
     const tick = () => {
       fetchMetars(DEFAULT_BBOX).then((m) => active && setMetars(m));
       fetchWindField(DEFAULT_BBOX).then((w) => active && setWindField(w));
+      fetchSigmets().then((s) => active && setSigmets(s));
     };
     tick();
     const id = setInterval(tick, METAR_REFRESH_MS);
@@ -187,6 +197,7 @@ export default function App() {
         fc.features as AirspaceFeature[],
         routeMinAlt,
         routeMaxAlt,
+        sigmets.features,
       );
       setRoutePlan(plan);
       setRouteLine(plan.line);
@@ -194,7 +205,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [routeFrom, routeTo, routeMinAlt, routeMaxAlt]);
+  }, [routeFrom, routeTo, routeMinAlt, routeMaxAlt, sigmets]);
 
   const updateAircraft = (patch: Partial<Aircraft>) =>
     setAircraft((a) => {
@@ -263,6 +274,7 @@ export default function App() {
         windField={windField}
         airspaces={airspaces}
         reportingPoints={reportingPoints}
+        sigmets={sigmets}
         route={routeLine}
         layersVisible={layersVisible}
         follow={follow}

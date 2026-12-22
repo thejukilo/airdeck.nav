@@ -161,6 +161,7 @@ export async function loadAeroData(
 /** Layers the user can toggle, with the swatch color shown in the UI. */
 export const LAYER_DEFS = [
   { id: "chart", label: "Aero chart", color: "#7aa7ff" },
+  { id: "hazard", label: "Severe weather", color: "#e23030" },
   { id: "restrictions", label: "Restriction labels", color: "#ff7a7a" },
   { id: "reporting", label: "Reporting points", color: "#d24bd2" },
   { id: "wind", label: "Wind", color: "#7fd0ff" },

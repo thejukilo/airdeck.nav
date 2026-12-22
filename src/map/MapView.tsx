@@ -25,10 +25,10 @@ import { loadAeroData } from "../data/aero";
 import { DEFAULT_BBOX } from "../data/region";
 import type { Ownship } from "../nav/useOwnship";
 import type { AeroData, LayerId, ReportingPoints } from "../data/aero";
-import type { Metar, WindPoint } from "../data/weather";
+import type { Metar, WindPoint, Sigmets } from "../data/weather";
 
 export interface SelectedFeature {
-  kind: "airport" | "navaid" | "airspace" | "weather" | "reporting";
+  kind: "airport" | "navaid" | "airspace" | "weather" | "reporting" | "hazard";
   properties: Record<string, unknown>;
   lngLat?: { lng: number; lat: number };
 }
@@ -47,6 +47,7 @@ interface Props {
   windField: WindPoint[];
   airspaces: AeroData["airspaces"];
   reportingPoints: ReportingPoints;
+  sigmets: Sigmets;
   route: FeatureCollection<LineString>;
   layersVisible: Record<LayerId, boolean>;
   follow: boolean;
@@ -59,6 +60,7 @@ const QUERY_LAYERS = [
   "airports-symbol",
   "reporting-symbol",
   "weather-circle",
+  "sigmet-fill",
   "airspaces-fill",
 ] as const;
 
@@ -79,6 +81,7 @@ function MapViewInner(
     windField,
     airspaces,
     reportingPoints,
+    sigmets,
     route,
     layersVisible,
     follow,
@@ -141,6 +144,7 @@ function MapViewInner(
         applyActive();
         pushAirspaces();
         pushReporting();
+        pushSigmets();
         pushRoute();
         pushMetars();
         pushWindField();
@@ -168,7 +172,9 @@ function MapViewInner(
               ? "weather"
               : f.layer.id === "reporting-symbol"
                 ? "reporting"
-                : "airspace";
+                : f.layer.id === "sigmet-fill"
+                  ? "hazard"
+                  : "airspace";
       const lngLat =
         f.geometry.type === "Point"
           ? { lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }
@@ -206,6 +212,7 @@ function MapViewInner(
         applyActive();
         pushAirspaces();
         pushReporting();
+        pushSigmets();
         pushRoute();
         pushOwnship();
         pushMetars();
@@ -294,6 +301,15 @@ function MapViewInner(
     src?.setData(reportingPoints);
   }
   useEffect(pushReporting, [reportingPoints]);
+
+  // --- Severe weather (SIGMET) --------------------------------------------
+  function pushSigmets() {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const src = map.getSource("sigmet") as maplibregl.GeoJSONSource | undefined;
+    src?.setData(sigmets);
+  }
+  useEffect(pushSigmets, [sigmets]);
 
   // --- Route line ---------------------------------------------------------
   function pushRoute() {

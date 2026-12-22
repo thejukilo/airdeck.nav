@@ -2,7 +2,30 @@
  * Live weather (METAR) via the /api/metar function. Normalizes the AWC JSON
  * into a slim shape and derives a VFR/MVFR/IFR/LIFR flight category.
  */
+import type { FeatureCollection, Polygon } from "geojson";
 import { bboxParam, DEFAULT_BBOX } from "./region";
+
+export interface SigmetProps {
+  hazard: string;
+  base: number | null;
+  top: number | null;
+  validFrom: string;
+  validTo: string;
+  fir: string;
+  raw: string;
+}
+export type Sigmets = FeatureCollection<Polygon, SigmetProps>;
+
+/** Active international SIGMETs (severe weather) via /api/sigmet (AWC). */
+export async function fetchSigmets(): Promise<Sigmets> {
+  try {
+    const res = await fetch("/api/sigmet");
+    if (res.ok) return (await res.json()) as Sigmets;
+  } catch {
+    /* ignore */
+  }
+  return { type: "FeatureCollection", features: [] };
+}
 
 /** A single sampled point in the gridded wind field. */
 export interface WindPoint {
