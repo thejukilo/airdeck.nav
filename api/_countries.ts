@@ -33,7 +33,7 @@ const COUNTRIES: Record<string, Box[]> = {
   ie: [[-15.0, 51.0, -5.3, 55.6]],
   is: [[-28.0, 61.0, -10.0, 69.0]],
   it: [[6.5, 35.0, 19.1, 47.2]],
-  li: [[9.4, 47.0, 9.7, 47.3]],
+  // Liechtenstein has no export of its own: its airspace is in the Swiss file.
   lt: [[19.0, 53.8, 27.0, 56.6]],
   lu: [[5.6, 49.4, 6.6, 50.3]],
   lv: [[19.0, 55.6, 28.4, 58.2]],
