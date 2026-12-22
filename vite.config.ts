@@ -38,6 +38,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Opening an API link directly must show the API answer, not the app shell.
+        navigateFallbackDenylist: [/^\/api\//],
         // Aeronautical data + map tiles benefit from offline caching in the cockpit.
         globPatterns: ["**/*.{js,css,html,svg,png,json,geojson}"],
         runtimeCaching: [
