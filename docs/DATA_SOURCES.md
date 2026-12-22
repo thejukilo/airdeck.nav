@@ -102,7 +102,7 @@ official provenance + NOTAM/airspace-activation.
 
 | Var | Used by | Notes |
 | --- | --- | --- |
-| `OPENAIP_API_KEY` | `/api/reporting-points`, `/api/aiptile` (airspace uses the keyless nightly exports) | Free key from openaip.net. Set in Vercel → Settings → Environment Variables. **Never commit it.** |
+| `OPENAIP_API_KEY` | `/api/aiptile` (airspace and reporting points use the keyless nightly exports) | Free key from openaip.net. Set in Vercel → Settings → Environment Variables. **Never commit it.** |
 | `OPENAIP_TILE_LAYER` | `/api/aiptile` | Optional. Overlay layer name, default `openaip` (full). E.g. `airspaces` for airspace-only. |
 
 ## Paid add-ons (the proven monetization model)
