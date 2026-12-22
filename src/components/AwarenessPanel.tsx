@@ -39,9 +39,27 @@ function insideTag(h: AirspaceHit): { text: string; level: Level } {
 }
 
 export function AwarenessPanel({ awareness }: { awareness: Awareness | null }) {
-  if (!awareness) return null;
-  const { inside, ahead } = awareness;
-  if (!inside.length && !ahead.length) return null;
+  const inside = awareness?.inside ?? [];
+  const ahead = awareness?.ahead ?? [];
+
+  // Always show a readout — including an explicit "clear" state — so the pilot
+  // always knows the airspace picture, not just when there's a conflict.
+  if (!inside.length && !ahead.length) {
+    return (
+      <div className="aware panel">
+        <div className="aware-section">
+          <div className="aware-head">Airspace</div>
+          <div className="aware-row">
+            <div className="aware-main">
+              <span className="aware-name">Clear</span>
+              <span className="aware-chip ok">OK</span>
+            </div>
+            <div className="aware-sub">No controlled or restricted airspace at your level.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="aware panel">

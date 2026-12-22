@@ -27,18 +27,17 @@ export const CHART_AVAILABLE = CHART_PMTILES_URLS.length > 0;
 /**
  * Base map styles (free raster, zero keys). The openAIP aeronautical overlay is
  * added on top in layers.ts and stays the same across all bases:
- *   - plain → CARTO Positron: clean, uncluttered — easiest to read in flight.
+ *   - plain → Esri Light Gray Canvas: clean, uncluttered (also the VFR under-base).
  *   - topo  → OpenTopoMap: terrain, contours, roads — full chart context.
- *   - night → CARTO dark: low-glare cockpit backdrop.
+ *   - night → Esri Dark Gray Canvas: low-glare cockpit backdrop.
+ * (CARTO was dropped — its free tiles now require an API key.)
  */
 const RASTER: Record<"plain" | "topo" | "night", { tiles: string[]; attribution: string; opacity: number }> = {
   plain: {
     tiles: [
-      "https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-      "https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-      "https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+      "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
     ],
-    attribution: "© OpenStreetMap contributors © CARTO",
+    attribution: "© Esri © OpenStreetMap contributors",
     opacity: 1,
   },
   topo: {
@@ -52,12 +51,10 @@ const RASTER: Record<"plain" | "topo" | "night", { tiles: string[]; attribution:
   },
   night: {
     tiles: [
-      "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-      "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-      "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+      "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
     ],
-    attribution: "© OpenStreetMap contributors © CARTO",
-    opacity: 0.9,
+    attribution: "© Esri © OpenStreetMap contributors",
+    opacity: 1,
   },
 };
 

@@ -132,22 +132,32 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
 
   // Navaids + reporting points are drawn by the openAIP overlay above.
 
-  // --- Airports (OurAirports — kept clickable for frequencies/runways) -----
+  // --- Airports (OurAirports — kept clickable for frequencies/runways).
+  //     Big airports always; GA/small fields only once zoomed in, so a
+  //     continental view isn't a sea of dots. ------------------------------
+  const isIntl: ExpressionSpecification = ["==", ["get", "kind"], "intl"];
   map.addLayer({
     id: "airports-symbol",
     type: "circle",
     source: "airports",
     paint: {
-      "circle-radius": ["case", ["==", ["get", "kind"], "intl"], 7, 5],
-      "circle-color": ["case", ["==", ["get", "kind"], "intl"], "#34d1bf", "#1f9e90"],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"],
+        5, ["case", isIntl, 4, 2],
+        10, ["case", isIntl, 7, 4]],
+      "circle-color": ["case", isIntl, "#1f9e90", "#4aa36f"],
       "circle-stroke-color": "#fff",
-      "circle-stroke-width": 1.5,
+      "circle-stroke-width": 1.2,
+      // GA/small fields fade in only from zoom 8.
+      "circle-opacity": ["case", isIntl, 1, ["interpolate", ["linear"], ["zoom"], 7.5, 0, 8.5, 1]],
+      "circle-stroke-opacity": ["case", isIntl, 1, ["interpolate", ["linear"], ["zoom"], 7.5, 0, 8.5, 1]],
     },
   });
   map.addLayer({
     id: "airports-label",
     type: "symbol",
     source: "airports",
+    // Labels only for the bigger fields, and only once reasonably zoomed.
+    filter: isIntl,
     layout: {
       "text-field": ["get", "icao"],
       "text-size": 12,
@@ -156,11 +166,11 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
       "text-anchor": "top",
     },
     paint: {
-      "text-color": "#a9f0e6",
-      "text-halo-color": "rgba(11,22,34,0.85)",
-      "text-halo-width": 1.4,
+      "text-color": "#1a6b60",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.6,
     },
-    minzoom: 6,
+    minzoom: 7,
   });
 
   // --- VFR reporting points (openAIP rpp) ---------------------------------

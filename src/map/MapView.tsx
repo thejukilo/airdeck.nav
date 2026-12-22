@@ -248,7 +248,14 @@ function MapViewInner(
     // fill (invisible tap target) and the yellow "you are in" highlight, which
     // the chart doesn't provide.
     if (basemap === "vfr") {
-      const hide = ["aipchart", "airspaces-restrict-label", "reporting-symbol", "reporting-label"];
+      const hide = [
+        "aipchart",
+        "airspaces-restrict-label",
+        "reporting-symbol",
+        "reporting-label",
+        "airports-symbol",
+        "airports-label",
+      ];
       for (const l of hide) {
         if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", "none");
       }
