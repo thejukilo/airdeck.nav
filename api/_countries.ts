@@ -9,7 +9,7 @@ type Box = [number, number, number, number]; // minLng, minLat, maxLng, maxLat
 const SUPPORTED: Box = [-25, 34, 32, 72];
 
 const COUNTRIES: Record<string, Box[]> = {
-  ad: [[1.3, 42.3, 1.9, 42.8]],
+  // Andorra: openAIP publishes no airspace file, so nothing to load.
   al: [[18.7, 39.5, 21.2, 42.8]],
   at: [[9.4, 46.2, 17.3, 49.2]],
   ba: [[15.6, 42.4, 19.8, 45.4]],
@@ -39,6 +39,7 @@ const COUNTRIES: Record<string, Box[]> = {
   lv: [[19.0, 55.6, 28.4, 58.2]],
   ma: [[-14.0, 27.5, -0.9, 36.2]],
   md: [[26.5, 45.4, 30.3, 48.6]],
+  // No export yet (404), so this area reports "not checked" on purpose.
   me: [[17.8, 41.5, 20.5, 43.6]],
   mk: [[20.4, 40.8, 23.1, 42.5]],
   mt: [[11.0, 34.0, 19.0, 36.8]],
@@ -54,6 +55,7 @@ const COUNTRIES: Record<string, Box[]> = {
   sk: [[16.7, 47.6, 22.7, 49.7]],
   tn: [[7.4, 30.2, 13.5, 38.5]],
   tr: [[25.4, 35.7, 45.0, 43.5]],
+  // No export yet (404), so this area reports "not checked" on purpose.
   ua: [[22.0, 43.0, 40.3, 52.5]],
 };
 
