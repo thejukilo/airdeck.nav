@@ -56,10 +56,11 @@ const UNLIMITED = 99999;
 const GRID_CELLS = 100; // along the longer dimension
 const MARGIN_DEG = 0.4; // how far the route may bend outside the direct corridor
 
-function candidateAlts(minFt: number): number[] {
+function candidateAlts(minFt: number, maxFt: number): number[] {
   const start = Math.max(0, Math.round(minFt / 500) * 500);
+  const top = Math.max(start, Math.round(maxFt / 500) * 500);
   const alts: number[] = [];
-  for (let a = start; a <= Math.max(start, MAX_ALT); a += 500) alts.push(a);
+  for (let a = start; a <= top; a += 500) alts.push(a);
   return alts;
 }
 
@@ -85,7 +86,9 @@ export function planRoute(
   to: Waypoint,
   airspaces: Poly[],
   minAltFt = 1500,
+  maxAltFt = MAX_ALT,
 ): RoutePlan {
+  const alts = candidateAlts(minAltFt, maxAltFt);
   const relevant = airspaces.filter((f) => f.geometry && WEIGHT[f.properties.category]);
 
   // --- 1. Choose cruise altitude from straight-line crossings -------------
@@ -101,9 +104,9 @@ export function planRoute(
   const crossedStraight = relevant.filter((f) =>
     straight.some((p) => inPolygon(p, f.geometry)),
   );
-  let recommendedAltFt = candidateAlts(minAltFt)[0];
+  let recommendedAltFt = alts[0];
   let best = Infinity;
-  for (const alt of candidateAlts(minAltFt)) {
+  for (const alt of alts) {
     const score = crossedStraight.reduce(
       (s, f) => (inBand(alt, f.properties) ? s + WEIGHT[f.properties.category] : s),
       0,

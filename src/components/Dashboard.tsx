@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AirportSearch } from "./AirportSearch";
 import { Account } from "./Account";
 import { prepareFlight, type PrepProgress } from "../flight/prepare";
+import { fuelEte, type Aircraft } from "../flight/aircraft";
 import type { RoutePlan, Waypoint } from "../nav/route";
 import type { BaseMap } from "../map/style";
 
@@ -15,11 +16,15 @@ interface Props {
   to: Waypoint | null;
   plan: RoutePlan | null;
   minAltFt: number;
+  maxAltFt: number;
+  aircraft: Aircraft;
   basemap: BaseMap;
   recents: RecentFlight[];
   onFrom: (wp: Waypoint | null) => void;
   onTo: (wp: Waypoint | null) => void;
   onMinAlt: (delta: number) => void;
+  onMaxAlt: (delta: number) => void;
+  onAircraft: (patch: Partial<Aircraft>) => void;
   onSwap: () => void;
   onStart: () => void;
   onOpenMap: () => void;
@@ -30,11 +35,15 @@ export function Dashboard({
   to,
   plan,
   minAltFt,
+  maxAltFt,
+  aircraft,
   basemap,
   recents,
   onFrom,
   onTo,
   onMinAlt,
+  onMaxAlt,
+  onAircraft,
   onSwap,
   onStart,
   onOpenMap,
@@ -55,6 +64,8 @@ export function Dashboard({
   };
 
   const pct = prep && prep.total ? Math.round((prep.done / prep.total) * 100) : 0;
+  const fe = plan ? fuelEte(plan.distanceNm, aircraft) : null;
+  const fmtEte = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}` : `${Math.round(m)}m`);
 
   return (
     <div className="dash">
@@ -79,11 +90,31 @@ export function Dashboard({
           </div>
 
           <div className="dash-minalt">
-            <span className="dash-minalt-label">Minimum cruise altitude</span>
-            <button className="route-step" onClick={() => onMinAlt(-500)} aria-label="Lower">−</button>
+            <span className="dash-minalt-label">Min cruise altitude</span>
+            <button className="route-step" onClick={() => onMinAlt(-500)} aria-label="Lower min">−</button>
             <span className="dash-minalt-val">{minAltFt.toLocaleString()} ft</span>
-            <button className="route-step" onClick={() => onMinAlt(500)} aria-label="Raise">+</button>
+            <button className="route-step" onClick={() => onMinAlt(500)} aria-label="Raise min">+</button>
           </div>
+          <div className="dash-minalt">
+            <span className="dash-minalt-label">Max cruise altitude</span>
+            <button className="route-step" onClick={() => onMaxAlt(-500)} aria-label="Lower max">−</button>
+            <span className="dash-minalt-val">{maxAltFt.toLocaleString()} ft</span>
+            <button className="route-step" onClick={() => onMaxAlt(500)} aria-label="Raise max">+</button>
+          </div>
+
+          <details className="dash-aircraft">
+            <summary>
+              Aircraft · {aircraft.cruiseKt} kt · {aircraft.burnLph} L/h · {aircraft.reserveMin} min res
+            </summary>
+            <div className="dash-ac-grid">
+              <AcField label="Cruise kt" value={aircraft.cruiseKt} step={5} min={40}
+                onChange={(cruiseKt) => onAircraft({ cruiseKt })} />
+              <AcField label="Burn L/h" value={aircraft.burnLph} step={1} min={1}
+                onChange={(burnLph) => onAircraft({ burnLph })} />
+              <AcField label="Reserve min" value={aircraft.reserveMin} step={5} min={0}
+                onChange={(reserveMin) => onAircraft({ reserveMin })} />
+            </div>
+          </details>
 
           {plan && (
             <div className="dash-summary">
@@ -95,6 +126,18 @@ export function Dashboard({
                 <span className="v">{plan.recommendedAltFt.toLocaleString()}</span>
                 <span className="k">ft cruise</span>
               </div>
+              {fe && (
+                <div className="dash-stat">
+                  <span className="v">{fmtEte(fe.eteMin)}</span>
+                  <span className="k">ETE</span>
+                </div>
+              )}
+              {fe && (
+                <div className="dash-stat">
+                  <span className="v">{Math.ceil(fe.totalL)}</span>
+                  <span className="k">L total fuel</span>
+                </div>
+              )}
               <div className="dash-stat">
                 <span className="v">{plan.crossings.length}</span>
                 <span className="k">airspace crossed</span>
@@ -160,6 +203,31 @@ export function Dashboard({
           Advisory aid, not certified for navigation. Data: openAIP · OurAirports ·
           NWS/AWC · Open-Meteo.
         </p>
+      </div>
+    </div>
+  );
+}
+
+function AcField({
+  label,
+  value,
+  step,
+  min,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  step: number;
+  min: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="ac-field">
+      <span className="ac-label">{label}</span>
+      <div className="ac-stepper">
+        <button className="route-step" onClick={() => onChange(Math.max(min, value - step))}>−</button>
+        <span className="ac-val">{value}</span>
+        <button className="route-step" onClick={() => onChange(value + step)}>+</button>
       </div>
     </div>
   );

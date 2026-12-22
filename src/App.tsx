@@ -13,6 +13,7 @@ import { Dashboard, type RecentFlight } from "./components/Dashboard";
 import { useOwnship, type PositionMode } from "./nav/useOwnship";
 import { computeAwareness, type Awareness } from "./nav/airspace";
 import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
+import { loadAircraft, saveAircraft, type Aircraft } from "./flight/aircraft";
 import { fetchMetars, fetchWindField, type Metar, type WindPoint } from "./data/weather";
 import { fetchAirspaces, fetchReportingPoints } from "./data/aero";
 import { DEFAULT_BBOX } from "./data/region";
@@ -59,6 +60,8 @@ export default function App() {
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
   const [routeLine, setRouteLine] = useState<FeatureCollection<LineString>>(EMPTY_LINE);
   const [routeMinAlt, setRouteMinAlt] = useState(2500);
+  const [routeMaxAlt, setRouteMaxAlt] = useState(9500);
+  const [aircraft, setAircraft] = useState<Aircraft>(loadAircraft);
   const [recents, setRecents] = useState<RecentFlight[]>(loadRecents);
 
   // Map tools open on demand (keeps the map uncluttered by default).
@@ -178,14 +181,27 @@ export default function App() {
     ];
     fetchAirspaces(bbox).then((fc) => {
       if (!active) return;
-      const plan = planRoute(routeFrom, routeTo, fc.features as AirspaceFeature[], routeMinAlt);
+      const plan = planRoute(
+        routeFrom,
+        routeTo,
+        fc.features as AirspaceFeature[],
+        routeMinAlt,
+        routeMaxAlt,
+      );
       setRoutePlan(plan);
       setRouteLine(plan.line);
     });
     return () => {
       active = false;
     };
-  }, [routeFrom, routeTo, routeMinAlt]);
+  }, [routeFrom, routeTo, routeMinAlt, routeMaxAlt]);
+
+  const updateAircraft = (patch: Partial<Aircraft>) =>
+    setAircraft((a) => {
+      const next = { ...a, ...patch };
+      saveAircraft(next);
+      return next;
+    });
 
   const toggleLayer = (id: LayerId) => setLayersVisible((v) => ({ ...v, [id]: !v[id] }));
 
@@ -347,11 +363,15 @@ export default function App() {
           to={routeTo}
           plan={routePlan}
           minAltFt={routeMinAlt}
+          maxAltFt={routeMaxAlt}
+          aircraft={aircraft}
           basemap={basemap}
           recents={recents}
           onFrom={setRouteFrom}
           onTo={setRouteTo}
-          onMinAlt={(d) => setRouteMinAlt((a) => Math.max(0, Math.min(9500, a + d)))}
+          onMinAlt={(d) => setRouteMinAlt((a) => Math.max(0, Math.min(routeMaxAlt, a + d)))}
+          onMaxAlt={(d) => setRouteMaxAlt((a) => Math.max(routeMinAlt, Math.min(12500, a + d)))}
+          onAircraft={updateAircraft}
           onSwap={() => {
             setRouteFrom(routeTo);
             setRouteTo(routeFrom);
