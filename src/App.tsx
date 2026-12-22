@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Feature, FeatureCollection, LineString, Polygon, MultiPolygon } from "geojson";
 import { MapView, type MapHandle, type SelectedFeature } from "./map/MapView";
 import { Hud } from "./components/Hud";
@@ -14,6 +14,14 @@ import { useOwnship, type PositionMode } from "./nav/useOwnship";
 import { computeAwareness, type Awareness } from "./nav/airspace";
 import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
 import { loadAircraft, saveAircraft, type Aircraft } from "./flight/aircraft";
+import {
+  fetchRunways,
+  landingOptions,
+  buildPattern,
+  type Runway,
+  type Hand,
+} from "./flight/pattern";
+import { PatternPanel } from "./components/PatternPanel";
 import {
   fetchMetars,
   fetchWindField,
@@ -57,6 +65,9 @@ export default function App() {
   const [metars, setMetars] = useState<Metar[]>([]);
   const [windField, setWindField] = useState<WindPoint[]>([]);
   const [sigmets, setSigmets] = useState<Sigmets>({ type: "FeatureCollection", features: [] });
+  const [runways, setRunways] = useState<Runway[]>([]);
+  const [patternIdx, setPatternIdx] = useState(0);
+  const [patternHand, setPatternHand] = useState<Hand>("L");
   const [awareness, setAwareness] = useState<Awareness | null>(null);
   const [airspaces, setAirspaces] = useState<AeroData["airspaces"]>(EMPTY_AIRSPACES);
   const [reportingPoints, setReportingPoints] = useState<ReportingPoints>({
@@ -207,6 +218,31 @@ export default function App() {
     };
   }, [routeFrom, routeTo, routeMinAlt, routeMaxAlt, sigmets]);
 
+  // Destination traffic circuit: fetch runway geometry when the arrival changes.
+  useEffect(() => {
+    const icao = routeTo?.icao;
+    if (!icao) {
+      setRunways([]);
+      return;
+    }
+    let active = true;
+    fetchRunways(icao).then((rw) => {
+      if (!active) return;
+      setRunways(rw);
+      setPatternIdx(0);
+      setPatternHand("L");
+    });
+    return () => {
+      active = false;
+    };
+  }, [routeTo]);
+
+  const patternOptions = useMemo(() => landingOptions(runways), [runways]);
+  const pattern = useMemo(
+    () => buildPattern(patternOptions[patternIdx] ?? null, patternHand),
+    [patternOptions, patternIdx, patternHand],
+  );
+
   const updateAircraft = (patch: Partial<Aircraft>) =>
     setAircraft((a) => {
       const next = { ...a, ...patch };
@@ -278,6 +314,7 @@ export default function App() {
         airspaces={airspaces}
         reportingPoints={reportingPoints}
         sigmets={sigmets}
+        pattern={pattern.fc}
         route={routeLine}
         layersVisible={layersVisible}
         follow={follow}
@@ -346,6 +383,20 @@ export default function App() {
                 if (c) setSimStart(c);
                 setSimRunning(true);
               }}
+            />
+          )}
+
+          {routeTo && pattern.info && (
+            <PatternPanel
+              destIcao={routeTo.icao}
+              info={pattern.info}
+              optionCount={patternOptions.length}
+              onCycle={(dir) =>
+                setPatternIdx(
+                  (i) => (i + dir + patternOptions.length) % patternOptions.length,
+                )
+              }
+              onHand={setPatternHand}
             />
           )}
 

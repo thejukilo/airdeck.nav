@@ -1505,3 +1505,94 @@ button {
   font-weight: 700;
   font-size: 15px;
 }
+
+/* --- Destination traffic circuit control ------------------------------- */
+.pattern-panel {
+  position: absolute;
+  top: 76px;
+  right: 16px;
+  width: 196px;
+  padding: 0 0 10px;
+  z-index: 5;
+}
+.pattern-grip {
+  cursor: move;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--rule);
+  touch-action: none;
+}
+.pattern-title {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.pattern-rwy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 12px 6px;
+}
+.pattern-arrow {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: var(--radius);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pattern-arrow:hover { background: var(--surface-2); }
+.pattern-rwy-id {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 78px;
+  text-align: center;
+}
+.pattern-hand {
+  display: flex;
+  gap: 6px;
+  padding: 2px 12px 10px;
+}
+.pattern-hand-btn {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-dim);
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pattern-hand-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.pattern-tpa {
+  display: flex;
+  flex-direction: column;
+  padding: 0 12px;
+}
+.pattern-tpa-val {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.pattern-tpa-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.pattern-note {
+  padding: 8px 12px 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--text-dim);
+}

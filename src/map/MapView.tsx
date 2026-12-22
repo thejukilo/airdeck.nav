@@ -48,6 +48,7 @@ interface Props {
   airspaces: AeroData["airspaces"];
   reportingPoints: ReportingPoints;
   sigmets: Sigmets;
+  pattern: FeatureCollection;
   route: FeatureCollection<LineString>;
   layersVisible: Record<LayerId, boolean>;
   follow: boolean;
@@ -82,6 +83,7 @@ function MapViewInner(
     airspaces,
     reportingPoints,
     sigmets,
+    pattern,
     route,
     layersVisible,
     follow,
@@ -145,6 +147,7 @@ function MapViewInner(
         pushAirspaces();
         pushReporting();
         pushSigmets();
+        pushPattern();
         pushRoute();
         pushMetars();
         pushWindField();
@@ -213,6 +216,7 @@ function MapViewInner(
         pushAirspaces();
         pushReporting();
         pushSigmets();
+        pushPattern();
         pushRoute();
         pushOwnship();
         pushMetars();
@@ -317,6 +321,15 @@ function MapViewInner(
     src?.setData(sigmets);
   }
   useEffect(pushSigmets, [sigmets]);
+
+  // --- Destination traffic circuit ----------------------------------------
+  function pushPattern() {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const src = map.getSource("pattern") as maplibregl.GeoJSONSource | undefined;
+    src?.setData(pattern);
+  }
+  useEffect(pushPattern, [pattern]);
 
   // --- Route line ---------------------------------------------------------
   function pushRoute() {

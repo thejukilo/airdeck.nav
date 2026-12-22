@@ -48,6 +48,10 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
     type: "geojson",
     data: { type: "FeatureCollection", features: [] },
   });
+  map.addSource("pattern", {
+    type: "geojson",
+    data: { type: "FeatureCollection", features: [] },
+  });
 
   // --- openAIP rendered chart overlay (airspace bands, navaids, reporting
   //     points, airports) on top of the topo base. Proxied to keep the key
@@ -128,6 +132,54 @@ export function addAeroLayers(map: MlMap, data: AeroData) {
     source: "route",
     layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": "#ff4fd8", "line-width": 3, "line-opacity": 0.9 },
+  });
+
+  // --- Destination traffic circuit (synthetic, from runway geometry) -------
+  map.addLayer({
+    id: "pattern-circuit",
+    type: "line",
+    source: "pattern",
+    filter: ["==", ["get", "role"], "circuit"],
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": "#0a66d6", "line-width": 2.5, "line-dasharray": [2, 1.4], "line-opacity": 0.95 },
+  });
+  map.addLayer({
+    id: "pattern-runway",
+    type: "line",
+    source: "pattern",
+    filter: ["==", ["get", "role"], "runway"],
+    layout: { "line-cap": "butt" },
+    paint: { "line-color": "#11263a", "line-width": 5 },
+  });
+  map.addLayer({
+    id: "pattern-threshold",
+    type: "circle",
+    source: "pattern",
+    filter: ["==", ["get", "role"], "threshold"],
+    paint: {
+      "circle-radius": 5,
+      "circle-color": "#16a34a",
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 2,
+    },
+  });
+  map.addLayer({
+    id: "pattern-label",
+    type: "symbol",
+    source: "pattern",
+    filter: ["==", ["get", "role"], "threshold"],
+    layout: {
+      "text-field": ["get", "label"],
+      "text-size": 12,
+      "text-font": ["Noto Sans Bold"],
+      "text-offset": [0, -1.2],
+      "text-anchor": "bottom",
+    },
+    paint: {
+      "text-color": "#0a66d6",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 2,
+    },
   });
 
   // Navaids + reporting points are drawn by the openAIP overlay above.
