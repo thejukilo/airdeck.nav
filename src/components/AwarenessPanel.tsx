@@ -1,4 +1,4 @@
-import type { Awareness, AirspaceHit } from "../nav/airspace";
+import type { AirspaceStatus, Awareness, AirspaceHit } from "../nav/airspace";
 
 /**
  * Glanceable airspace awareness: what you're inside now and what's ahead on
@@ -51,7 +51,43 @@ function insideAdvice(h: AirspaceHit): string {
   return `${h.class ? `Class ${h.class} · ` : ""}${h.lower}–${h.upper}`;
 }
 
-export function AwarenessPanel({ awareness }: { awareness: Awareness | null }) {
+const NO_DATA: Record<Exclude<AirspaceStatus, "ok">, { name: string; chip: string; sub: string; level: Level }> = {
+  loading: { name: "Loading airspace", chip: "WAIT", sub: "Not checked yet.", level: "warn" },
+  unavailable: {
+    name: "No airspace data",
+    chip: "NOT CHECKED",
+    sub: "Live airspace could not be loaded. Use the chart.",
+    level: "danger",
+  },
+  "no-position": { name: "No position", chip: "NOT CHECKED", sub: "Waiting for a GPS fix.", level: "warn" },
+};
+
+export function AwarenessPanel({
+  awareness,
+  status,
+}: {
+  awareness: Awareness | null;
+  status: AirspaceStatus;
+}) {
+  // "Clear" is a claim. Without data covering the aircraft, say so instead.
+  if (status !== "ok") {
+    const n = NO_DATA[status];
+    return (
+      <div className="aware panel">
+        <div className="aware-section">
+          <div className="aware-head">Airspace</div>
+          <div className="aware-row">
+            <div className="aware-main">
+              <span className="aware-name">{n.name}</span>
+              <span className={`aware-chip ${n.level}`}>{n.chip}</span>
+            </div>
+            <div className="aware-sub">{n.sub}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const inside = awareness?.inside ?? [];
   const ahead = awareness?.ahead ?? [];
 

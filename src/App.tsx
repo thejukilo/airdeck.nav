@@ -11,7 +11,7 @@ import { SimControl } from "./components/SimControl";
 import { TopBar } from "./components/TopBar";
 import { Dashboard, type RecentFlight } from "./components/Dashboard";
 import { useOwnship, type PositionMode } from "./nav/useOwnship";
-import { computeAwareness, type Awareness } from "./nav/airspace";
+import { computeAwareness, type AirspaceStatus, type Awareness } from "./nav/airspace";
 import { planRoute, type RoutePlan, type Waypoint } from "./nav/route";
 import { loadAircraft, saveAircraft, type Aircraft } from "./flight/aircraft";
 import {
@@ -37,7 +37,10 @@ import type { AeroData, AirspaceProps, LayerId, ReportingPoints } from "./data/a
 
 const METAR_REFRESH_MS = 5 * 60 * 1000;
 const AWARENESS_MS = 1000;
-const AIRSPACE_PAD_DEG = 1.2;
+const AIRSPACE_PAD_DEG = 1.5;
+// Loaded data must reach this far beyond the aircraft (covers the 25 NM look-ahead).
+const AIRSPACE_MARGIN_DEG = 0.7;
+const AIRSPACE_RETRY_MS = 15000;
 const AIRSPACE_MOVE_DEG = 0.5;
 const AIRSPACE_CHECK_MS = 3000;
 const RECENTS_KEY = "airdeck.recents.v1";
@@ -69,6 +72,7 @@ export default function App() {
   const [patternIdx, setPatternIdx] = useState(0);
   const [patternHand, setPatternHand] = useState<Hand>("L");
   const [awareness, setAwareness] = useState<Awareness | null>(null);
+  const [airspaceStatus, setAirspaceStatus] = useState<AirspaceStatus>("loading");
   const [airspaces, setAirspaces] = useState<AeroData["airspaces"]>(EMPTY_AIRSPACES);
   const [reportingPoints, setReportingPoints] = useState<ReportingPoints>({
     type: "FeatureCollection",
@@ -77,6 +81,7 @@ export default function App() {
   const [routeFrom, setRouteFrom] = useState<Waypoint | null>(null);
   const [routeTo, setRouteTo] = useState<Waypoint | null>(null);
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null);
+  const [routeUnchecked, setRouteUnchecked] = useState(false);
   const [routeLine, setRouteLine] = useState<FeatureCollection<LineString>>(EMPTY_LINE);
   const [routeMinAlt, setRouteMinAlt] = useState(2500);
   const [routeMaxAlt, setRouteMaxAlt] = useState(9500);
@@ -118,13 +123,18 @@ export default function App() {
   shipRef.current = ship;
   const airspacesRef = useRef<AirspaceFeature[]>([]);
   const fetchCenterRef = useRef<{ lng: number; lat: number } | null>(null);
+  const loadedCenterRef = useRef<{ lng: number; lat: number } | null>(null);
+  const airspaceFailedRef = useRef(false);
   const simStartRef = useRef(simStart);
   simStartRef.current = simStart;
 
   // Keep airspace + reporting points loaded in a window around the aircraft.
   useEffect(() => {
     let active = true;
+    let busy = false;
+    let retryAt = 0;
     const maybeFetch = () => {
+      if (busy || Date.now() < retryAt) return;
       const s = shipRef.current;
       const c = s ? s.pos : simStartRef.current;
       const last = fetchCenterRef.current;
@@ -133,7 +143,8 @@ export default function App() {
         Math.abs(c.lng - last.lng) > AIRSPACE_MOVE_DEG ||
         Math.abs(c.lat - last.lat) > AIRSPACE_MOVE_DEG;
       if (!moved) return;
-      fetchCenterRef.current = { lng: c.lng, lat: c.lat };
+      const center = { lng: c.lng, lat: c.lat };
+      busy = true;
       const bbox: [number, number, number, number] = [
         c.lng - AIRSPACE_PAD_DEG,
         c.lat - AIRSPACE_PAD_DEG,
@@ -142,6 +153,14 @@ export default function App() {
       ];
       fetchAirspaces(bbox).then((fc) => {
         if (!active) return;
+        busy = false;
+        airspaceFailedRef.current = !fc;
+        if (!fc) {
+          retryAt = Date.now() + AIRSPACE_RETRY_MS;
+          return;
+        }
+        fetchCenterRef.current = center;
+        loadedCenterRef.current = center;
         setAirspaces(fc);
         airspacesRef.current = fc.features as AirspaceFeature[];
       });
@@ -177,8 +196,18 @@ export default function App() {
   useEffect(() => {
     const compute = () => {
       const s = shipRef.current;
-      if (s && airspacesRef.current.length) {
+      const c = loadedCenterRef.current;
+      const reach = AIRSPACE_PAD_DEG - AIRSPACE_MARGIN_DEG;
+      const covered =
+        s && c && Math.abs(s.pos.lng - c.lng) <= reach && Math.abs(s.pos.lat - c.lat) <= reach;
+      if (s && covered) {
         setAwareness(computeAwareness(s, airspacesRef.current));
+        setAirspaceStatus("ok");
+      } else {
+        setAwareness(null);
+        setAirspaceStatus(
+          !s ? "no-position" : airspaceFailedRef.current ? "unavailable" : "loading",
+        );
       }
     };
     const id = setInterval(compute, AWARENESS_MS);
@@ -205,12 +234,13 @@ export default function App() {
       const plan = planRoute(
         routeFrom,
         routeTo,
-        fc.features as AirspaceFeature[],
+        (fc?.features ?? []) as AirspaceFeature[],
         routeMinAlt,
         routeMaxAlt,
         sigmets.features,
       );
       setRoutePlan(plan);
+      setRouteUnchecked(!fc);
       setRouteLine(plan.line);
     });
     return () => {
@@ -350,7 +380,7 @@ export default function App() {
                   onBase={setBasemap}
                 />
               )}
-              {awareOpen && <AwarenessPanel awareness={awareness} />}
+              {awareOpen && <AwarenessPanel awareness={awareness} status={airspaceStatus} />}
             </div>
           )}
 
@@ -428,6 +458,7 @@ export default function App() {
           from={routeFrom}
           to={routeTo}
           plan={routePlan}
+          airspaceUnchecked={routeUnchecked}
           minAltFt={routeMinAlt}
           maxAltFt={routeMaxAlt}
           aircraft={aircraft}

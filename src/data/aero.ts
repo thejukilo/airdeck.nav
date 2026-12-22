@@ -84,25 +84,37 @@ async function loadAirports(
   return load<AeroData["airports"]>("/data/airports.geojson");
 }
 
+/** Snap outward to a half-degree grid so requests share the CDN cache. */
+const snapBbox = (b: [number, number, number, number]) =>
+  [
+    Math.floor(b[0] * 2) / 2,
+    Math.floor(b[1] * 2) / 2,
+    Math.ceil(b[2] * 2) / 2,
+    Math.ceil(b[3] * 2) / 2,
+  ].join(",");
+
 /**
  * Airspace comes from the live /api/airspaces function (openAIP). Fetched for a
- * window around the aircraft (not the whole continent) so the 1000-feature API
- * cap never truncates the airspace you actually care about. Falls back to the
- * bundled sample when the API key isn't set or the call fails.
+ * window around the aircraft (not the whole continent) to keep responses small.
+ *
+ * Returns null when live data isn't available. Never substitute sample data
+ * here: the awareness panel would report "Clear" where we simply don't know.
  */
 export async function fetchAirspaces(
   bbox: [number, number, number, number],
-): Promise<AeroData["airspaces"]> {
+): Promise<AeroData["airspaces"] | null> {
   try {
-    const res = await fetch(`/api/airspaces?bbox=${bbox.join(",")}`);
+    const res = await fetch(`/api/airspaces?bbox=${snapBbox(bbox)}`);
     if (res.ok) {
-      const fc = (await res.json()) as AeroData["airspaces"];
-      if (fc.features?.length) return fc;
+      // `source` is only set on a real openAIP answer (older cached responses
+      // could be an empty 200 when the key was missing).
+      const fc = (await res.json()) as AeroData["airspaces"] & { source?: string };
+      if (fc.source && Array.isArray(fc.features)) return fc;
     }
   } catch {
-    /* fall through to bundled sample */
+    /* offline or bad response: unavailable */
   }
-  return load<AeroData["airspaces"]>("/data/airspaces.geojson");
+  return null;
 }
 
 /** Airport search result (for flight planning), shaped as a Waypoint. */
@@ -133,7 +145,7 @@ export async function fetchReportingPoints(
   bbox: [number, number, number, number],
 ): Promise<ReportingPoints> {
   try {
-    const res = await fetch(`/api/reporting-points?bbox=${bbox.join(",")}`);
+    const res = await fetch(`/api/reporting-points?bbox=${snapBbox(bbox)}`);
     if (res.ok) return (await res.json()) as ReportingPoints;
   } catch {
     /* ignore */
